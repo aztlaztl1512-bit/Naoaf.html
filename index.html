@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>حقيبة القدرات - أ/ عبدالعزيز الفيفي</title>
+    <style>
+        :root { --primary: #2c3e50; --secondary: #27ae60; --error: #e74c3c; --bg: #f8f9fa; }
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; background-color: var(--bg); color: var(--primary); margin: 0; padding: 15px; display: flex; flex-direction: column; align-items: center; }
+        .container { max-width: 650px; width: 100%; background: white; padding: 25px; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); margin-top: 20px; }
+        #timer { font-size: 1.4rem; font-weight: bold; color: var(--error); margin-bottom: 10px; text-align: center; }
+        .question-box { font-size: 1.3rem; font-weight: bold; margin: 20px 0; color: #d35400; text-align: center; }
+        .options { display: grid; grid-template-columns: 1fr; gap: 12px; }
+        button.option { padding: 15px; border: 2px solid #e0e0e0; border-radius: 12px; background: white; cursor: pointer; font-size: 1.1rem; text-align: right; transition: 0.2s; }
+        button.option:hover:not([disabled]) { border-color: var(--secondary); background: #f0fff4; }
+        .hint { background: #fff3cd; border-right: 5px solid #ffca28; padding: 15px; margin-top: 20px; border-radius: 8px; display: none; line-height: 1.6; }
+        #next-btn { display: none; margin-top: 20px; padding: 12px 25px; background: var(--primary); color: white; border: none; border-radius: 8px; cursor: pointer; width: 100%; font-size: 1.1rem; }
+        input[type="text"] { width: 100%; padding: 12px; margin: 15px 0; border: 2px solid #ddd; border-radius: 8px; font-size: 1rem; text-align: center; }
+        
+        /* تنسيق جدول الملخص */
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; font-size: 0.9rem; }
+        th, td { border: 1px solid #ddd; padding: 10px; text-align: center; }
+        th { background-color: var(--primary); color: white; }
+        .correct-row { background-color: #d4edda; }
+        .wrong-row { background-color: #f8d7da; }
+
+        .footer { margin-top: 30px; font-size: 0.85rem; color: #7f8c8d; text-align: center; line-height: 1.5; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="login-screen">
+        <h2 style="text-align:center;">مرحباً بك في اختبار القدرات 🎯</h2>
+        <p style="text-align:center;">الرجاء إدخال اسمك الثلاثي للبدء:</p>
+        <input type="text" id="student-name" placeholder="اكتب اسمك هنا...">
+        <button onclick="startQuiz()" style="width:100%; padding:14px; background:var(--secondary); color:white; border:none; border-radius:8px; cursor:pointer; font-size:1.1rem;">بدء الاختبار</button>
+    </div>
+
+    <div id="quiz-screen" style="display:none;">
+        <div id="timer">الوقت المتبقي: 30</div>
+        <div class="question-box" id="q-text"></div>
+        <div class="options" id="options-div"></div>
+        <div class="hint" id="hint-box"></div>
+        <button id="next-btn" onclick="nextQuestion()">السؤال التالي ➡️</button>
+    </div>
+
+    <div id="result-screen" style="display:none;">
+        <h2 id="final-msg" style="text-align:center;"></h2>
+        <h3 id="final-score" style="text-align:center; color:var(--secondary);"></h3>
+        <hr>
+        <h4 style="text-align:center;">ملخص إجاباتك:</h4>
+        <div style="overflow-x:auto;">
+            <table id="summary-table">
+                <thead>
+                    <tr>
+                        <th>السؤال</th>
+                        <th>إجابتك</th>
+                        <th>الصحيحة</th>
+                    </tr>
+                </thead>
+                <tbody id="summary-body"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="footer">✨ أ / عبد العزيز الفيفي - ثانوية الأمير عبدالمجيد 🎓</div>
+</div>
+
+<script>
+// منع إعادة الاختبار من نفس الجهاز
+if(localStorage.getItem("qudrat_done_v1")) {
+    document.getElementById("login-screen").innerHTML = "<h3 style='text-align:center; color:#e74c3c;'>عذراً، لقد أديت هذا الاختبار مسبقاً من هذا الجهاز ⚠️</h3>";
+}
+
+const quizData = [
+    {q: "رئة : تنفس", opts: ["معدة : هضم", "عين : كحل", "أذن : سماعة", "أنف : شمام"], c: 0, h: "💡 العلاقة وظيفة: الرئة وظيفتها التنفس والمعدة وظيفتها الهضم."},
+    {q: "خاتم : ذهب", opts: ["سور : حديقة", "ثوب : قماش", "حديد : نحاس", "باب : غلق"], c: 1, h: "💡 العلاقة مصنوع من: الخاتم مصنوع من ذهب والثوب مصنوع من قماش."},
+    {q: "محراب : مسجد", opts: ["منبر : خطبة", "غراب : عش", "غصن : شجرة", "ساعة : وقت"], c: 2, h: "💡 العلاقة جزء من كل: المحراب جزء من المسجد والغصن جزء من الشجرة."},
+    {q: "نوم : راحة", opts: ["طعام : شبع", "ماء : كأس", "قلم : حبر", "برد : شتاء"], c: 0, h: "💡 العلاقة سبب ونتيجة: النوم ينتج عنه راحة والطعام ينتج عنه شبع."}
+    // يمكنك إضافة الـ 30 سؤالاً هنا بنفس النمط
+];
+
+let cur = 0, score = 0, timeLeft = 30, timerInterval, studentName = "";
+let studentAnswers = [];
+
+function startQuiz() {
+    studentName = document.getElementById("student-name").value.trim();
+    if(studentName.length < 5) {
+        alert("الرجاء إدخال اسمك الثلاثي بشكل صحيح");
+        return;
+    }
+    document.getElementById("login-screen").style.display = "none";
+    document.getElementById("quiz-screen").style.display = "block";
+    load();
+}
+
+function startTimer() {
+    timeLeft = 30;
+    document.getElementById("timer").innerText = "الوقت المتبقي: " + timeLeft;
+    timerInterval = setInterval(() => {
+        timeLeft--;
+        document.getElementById("timer").innerText = "الوقت المتبقي: " + timeLeft;
+        if (timeLeft <= 0) {
+            clearInterval(timerInterval);
+            check(-1); // الوقت انتهى
+        }
+    }, 1000);
+}
+
+function load() {
+    if(cur >= quizData.length) return finish();
+    clearInterval(timerInterval);
+    startTimer();
+    const q = quizData[cur];
+    document.getElementById("q-text").innerText = (cur+1) + ". " + q.q;
+    const div = document.getElementById("options-div");
+    div.innerHTML = "";
+    document.getElementById("hint-box").style.display = "none";
+    document.getElementById("next-btn").style.display = "none";
+    
+    q.opts.forEach((o, i) => {
+        const btn = document.createElement("button");
+        btn.className = "option";
+        btn.innerText = o;
+        btn.onclick = () => check(i);
+        div.appendChild(btn);
+    });
+}
+
+function check(idx) {
+    clearInterval(timerInterval);
+    const q = quizData[cur];
+    const options = document.querySelectorAll(".option");
+    options.forEach(btn => btn.disabled = true);
+    
+    // تسجيل الإجابة للملخص
+    studentAnswers.push({
+        question: q.q,
+        studentAns: idx === -1 ? "انتهى الوقت" : q.opts[idx],
+        correctAns: q.opts[q.c],
+        isCorrect: idx === q.c
+    });
+
+    const hb = document.getElementById("hint-box");
+    hb.style.display = "block";
+    hb.innerHTML = q.h + "<br><br><b>✨ أ / عبد العزيز الفيفي - ثانوية الأمير عبدالمجيد 🎓</b>";
+    
+    if(idx === q.c) score++;
+    document.getElementById("next-btn").style.display = "block";
+}
+
+function nextQuestion() {
+    cur++;
+    load();
+}
+
+function finish() {
+    localStorage.setItem("qudrat_done_v1", "true"); // منع الإعادة
+    document.getElementById("quiz-screen").style.display = "none";
+    document.getElementById("result-screen").style.display = "block";
+    document.getElementById("final-msg").innerText = "أحسنت يا " + studentName + "!";
+    document.getElementById("final-score").innerText = "درجتك النهائية هي: " + score + " من " + quizData.length;
+
+    // بناء جدول الملخص
+    const tbody = document.getElementById("summary-body");
+    studentAnswers.forEach(item => {
+        const row = document.createElement("tr");
+        row.className = item.isCorrect ? "correct-row" : "wrong-row";
+        row.innerHTML = `
+            <td>${item.question}</td>
+            <td>${item.studentAns}</td>
+            <td>${item.correctAns}</td>
+        `;
+        tbody.appendChild(row);
+    });
+}
+</script>
+</body>
+</html>
